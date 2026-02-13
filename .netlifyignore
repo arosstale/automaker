@@ -1,0 +1,12 @@
+node_modules
+.git
+.env
+.DS_Store
+dist-electron
+apps/server
+libs
+data
+.automaker
+*.log
+coverage
+.nyc_output

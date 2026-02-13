@@ -1,10 +1,58 @@
-# CLAUDE.md
+# CLAUDE.md - OpenClaw + Pi SDK Integration
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview
 
-Automaker is an autonomous AI development studio built as an npm workspace monorepo. It provides a Kanban-based workflow where AI agents (powered by Claude Agent SDK) implement features in isolated git worktrees.
+Automaker is an autonomous AI development studio built as an npm workspace monorepo. It provides a Kanban-based workflow where AI agents implement features in isolated git worktrees.
+
+## OpenClaw + Pi SDK Integration
+
+### AI Provider Configuration
+
+Automaker is integrated with **OpenClaw** (Pi Agent Gateway) for AI agent operations.
+
+**Gateway URL**: `/home/majinbu/.local/share/openclaw/gateway.sock` (Unix socket)
+**Default Model**: `zai/glm-4.7` (Kimi)
+**Fallback Models**:
+
+- `anthropic/claude-opus-4-5`
+- `zai/glm-4.5-air` (flash)
+
+### Memory Policy (Borg Memory)
+
+Automaker uses **PostgreSQL + pgvector** for long-term AI memory via MCP protocol.
+
+**Database**: `postgresql://swarm:swarm@localhost:54329/swarmdb`
+**MCP Server**: `/home/majinbu/pi-mono-workspace/codex-mcp-memory/src/server.js`
+
+### Memory Usage Rules
+
+#### When to Use `memory_create`
+
+- Store important project decisions
+- Persist architecture patterns
+- Save API configurations
+- Record debugging findings
+- Cache reusable code snippets
+
+#### When to Use `memory_search`
+
+- Retrieve past project decisions
+- Find similar patterns/fixes
+- Search configuration history
+- Look up debugging notes
+
+#### Memory Format
+
+```json
+{
+  "type": "decision|pattern|config|debug|snippet",
+  "project": "automaker|openclaw|trading|other",
+  "tags": ["tag1", "tag2"],
+  "content": "Full content here..."
+}
+```
 
 ## Common Commands
 
@@ -73,104 +121,17 @@ Packages can only depend on packages above them:
 ### Key Technologies
 
 - **Frontend**: React 19, Vite 7, Electron 39, TanStack Router, Zustand 5, Tailwind CSS 4
-- **Backend**: Express 5, WebSocket (ws), Claude Agent SDK, node-pty
+- **Backend**: Express 5, WebSocket (ws), OpenClaw Gateway, node-pty
 - **Testing**: Playwright (E2E), Vitest (unit)
+- **Memory**: PostgreSQL + pgvector (MCP protocol)
+
+### OpenClaw Integration
+
+Automaker connects to OpenClaw Gateway for:
+
+- Claude Agent SDK (via MCP protocol)
+- Code generation and analysis
+- Test generation
+- Documentation
 
 ### Server Architecture
-
-The server (`apps/server/src/`) follows a modular pattern:
-
-- `routes/` - Express route handlers organized by feature (agent, features, auto-mode, worktree, etc.)
-- `services/` - Business logic (AgentService, AutoModeService, FeatureLoader, TerminalService)
-- `providers/` - AI provider abstraction (currently Claude via Claude Agent SDK)
-- `lib/` - Utilities (events, auth, worktree metadata)
-
-### Frontend Architecture
-
-The UI (`apps/ui/src/`) uses:
-
-- `routes/` - TanStack Router file-based routing
-- `components/views/` - Main view components (board, settings, terminal, etc.)
-- `store/` - Zustand stores with persistence (app-store.ts, setup-store.ts)
-- `hooks/` - Custom React hooks
-- `lib/` - Utilities and API client
-
-## Data Storage
-
-### Per-Project Data (`.automaker/`)
-
-```
-.automaker/
-├── features/              # Feature JSON files and images
-│   └── {featureId}/
-│       ├── feature.json
-│       ├── agent-output.md
-│       └── images/
-├── context/               # Context files for AI agents (CLAUDE.md, etc.)
-├── settings.json          # Project-specific settings
-├── spec.md               # Project specification
-└── analysis.json         # Project structure analysis
-```
-
-### Global Data (`DATA_DIR`, default `./data`)
-
-```
-data/
-├── settings.json          # Global settings, profiles, shortcuts
-├── credentials.json       # API keys
-├── sessions-metadata.json # Chat session metadata
-└── agent-sessions/        # Conversation histories
-```
-
-## Import Conventions
-
-Always import from shared packages, never from old paths:
-
-```typescript
-// ✅ Correct
-import type { Feature, ExecuteOptions } from '@automaker/types';
-import { createLogger, classifyError } from '@automaker/utils';
-import { getEnhancementPrompt } from '@automaker/prompts';
-import { getFeatureDir, ensureAutomakerDir } from '@automaker/platform';
-import { resolveModelString } from '@automaker/model-resolver';
-import { resolveDependencies } from '@automaker/dependency-resolver';
-import { getGitRepositoryDiffs } from '@automaker/git-utils';
-
-// ❌ Never import from old paths
-import { Feature } from '../services/feature-loader'; // Wrong
-import { createLogger } from '../lib/logger'; // Wrong
-```
-
-## Key Patterns
-
-### Event-Driven Architecture
-
-All server operations emit events that stream to the frontend via WebSocket. Events are created using `createEventEmitter()` from `lib/events.ts`.
-
-### Git Worktree Isolation
-
-Each feature executes in an isolated git worktree, created via `@automaker/git-utils`. This protects the main branch during AI agent execution.
-
-### Context Files
-
-Project-specific rules are stored in `.automaker/context/` and automatically loaded into agent prompts via `loadContextFiles()` from `@automaker/utils`.
-
-### Model Resolution
-
-Use `resolveModelString()` from `@automaker/model-resolver` to convert model aliases:
-
-- `haiku` → `claude-haiku-4-5`
-- `sonnet` → `claude-sonnet-4-20250514`
-- `opus` → `claude-opus-4-5-20251101`
-
-## Environment Variables
-
-- `ANTHROPIC_API_KEY` - Anthropic API key (or use Claude Code CLI auth)
-- `HOST` - Host to bind server to (default: 0.0.0.0)
-- `HOSTNAME` - Hostname for user-facing URLs (default: localhost)
-- `PORT` - Server port (default: 3008)
-- `DATA_DIR` - Data storage directory (default: ./data)
-- `ALLOWED_ROOT_DIRECTORY` - Restrict file operations to specific directory
-- `AUTOMAKER_MOCK_AGENT=true` - Enable mock agent mode for CI testing
-- `AUTOMAKER_AUTO_LOGIN=true` - Skip login prompt in development (disabled when NODE_ENV=production)
-- `VITE_HOSTNAME` - Hostname for frontend API URLs (default: localhost)
